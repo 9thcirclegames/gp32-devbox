@@ -88,6 +88,7 @@ RUN git clone https://github.com/gameblabla/gp32emu.git /opt/gp32/gp32emu \
        done \
     && make -f Makefile.sdl clean \
     && make -f Makefile.sdl -j"$(nproc)" CC=gcc AR=ar \
+           CFLAGS="-std=c11 -O3 -g -Wall -Wextra -Wpedantic -D_DEFAULT_SOURCE" \
     && make -f Makefile.wasm \
            WASM_LDFLAGS="--no-entry --initial-memory=134217728 --max-memory=268435456 --allow-undefined --gc-sections" \
     && rm -rf .git build-wasm src/*.o src/*/*.o src/*/*/*.o src/*/*/*/*.o \
