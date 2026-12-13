@@ -90,6 +90,25 @@ in `gp32.h`), SmartMedia filesystem (`fileio.h`), sound mixer buffers
 (`SAMPLEBUFFER0..3`), MMU control (`gp_setMMU`). Browse the headers and
 `$DEVKITPRO/examples/gp32` for working code for each area.
 
+## GP32 binary tools (gp32-tools)
+
+The devkitPro `gp32-tools` package (1.0.4) is installed in the image and
+provides five host-side binaries in `/opt/devkitpro/tools/bin`:
+
+| Tool            | What it does | Used by |
+|-----------------|--------------|---------|
+| `b2fxec`        | Packs a raw binary into a **crunched** (compressed, self-decompressing) FXE/GXB with title, author, and icon fields. The `-A 3` algorithm roughly halves the size (15552 B -> 6320 B on the template demo). | Every build: `gp32_rules` runs `b2fxec -a "$(AUTHOR)" -t "$(TITLE)"`; `APP_TITLE`/`APP_AUTHOR` in the Makefile end up in the FXE header. Supports custom icons (`-b icon.bmp`). |
+| `unfxe`         | Inverse of the packer: dumps the FXE header (title, author, packer) and extracts the payload. `unfxe -o out.gxb game.fxe` | Manual inspection of a built FXE |
+| `gpd`           | GP32-aware ARM920T disassembler (interactive) for GXB/FXE payloads | Low-level inspection; prefer `objdump -d` on the debug ELF first |
+| `zda_compressor`, `zda_tester` | Build/verify ZDA archives (the libmirko `zda.h` data-archive format) | Future asset pipelines |
+
+Example inspection of a built game:
+
+```
+unfxe -o /tmp/game.gxb build/release/mygame.fxe   # header + payload
+gpd /tmp/game.gxb                                  # disassemble (interactive)
+```
+
 ## Additional libraries
 
 - **Installed and available to games:** libmirko (primary SDK), newlib (C
