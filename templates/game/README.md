@@ -67,3 +67,7 @@ releasing.
 
 - Use LF line endings for sources and the Makefile (configured).
 - Do not commit BIOS files or build output; both are ignored.
+- If you ever build the same checkout through different container mount
+  paths (e.g. a manual `docker run -v ...:/somewhere` and later the Dev
+  Container), run `make clean` in between: the generated dependency files
+  store absolute source paths from the mount that produced them.

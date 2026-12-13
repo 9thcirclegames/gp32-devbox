@@ -126,6 +126,7 @@ time. When the GP32emu commit changes, verify the patches in
 | macOS: bind mount/permission problems | Keep the project under a normal user folder (e.g. `~/Development/GP32/...`); grant Docker Desktop "File Sharing" access to that folder if prompted by macOS. |
 | VS Code IntelliSense does not resolve headers | Build once (`make`) so `compile_commands.json` exists in `build/release/`; then reload the window. |
 | Line-ending errors in the container (`make`/scripts fail) | Ensure Git checkouts use LF (`.gitattributes` enforces it for this repo). |
+| "No rule to make target '/workspace/src/main.c', needed by 'main.o'" | A `build/` directory was produced with the project mounted at a different path (e.g. a plain `docker run -v ...:/workspace` before opening the Dev Container). Dependency files store absolute mount paths; run `make clean` once and rebuild. |
 
 ## Repository layout
 
