@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# gp32-new - generate a new standalone GP32 game repository from the template.
+#
+# Usage:
+#   gp32-new [--git] NAME [DEST_DIR]
+#
+#   NAME       project name; also the directory name and the default FXE name
+#   DEST_DIR   parent directory for the new project (default: current dir)
+#   --git      initialize a Git repository in the new project (by default no
+#              Git repository is created; nothing is committed either way)
+#
+# The generated project is completely self-contained: it only references the
+# shared gp32-devbox:local container image and the tools inside it. It does
+# not depend on the gp32-devbox checkout or on its location.
+
+set -eu
+
+template="${GP32_TEMPLATE:-/opt/gp32/template}"
+
+usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+
+git_init=0
+args=()
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --git) git_init=1 ;;
+        -h|--help) usage 0 ;;
+        *) args+=("$1") ;;
+    esac
+    shift
+done
+[ "${#args[@]}" -ge 1 ] || { echo "gp32-new: project name required" >&2; usage 1; }
+
+name="${args[0]}"
+dest_dir="${args[1]:-.}"
+
+case "$name" in
+    -*|.|..|*/*)
+        echo "gp32-new: invalid project name '$name' (no slashes, not '.', '..' or an option)" >&2
+        exit 1
+        ;;
+esac
+
+if [ ! -d "$template" ]; then
+    echo "gp32-new: template not found at $template" >&2
+    echo "gp32-new: the image was built without templates/game; rebuild it" >&2
+    exit 1
+fi
+
+target="$dest_dir/$name"
+if [ -e "$target" ]; then
+    echo "gp32-new: refusing to overwrite existing path: $target" >&2
+    exit 1
+fi
+
+mkdir -p "$dest_dir"
+cp -a "$template/." "$target/"
+if [ "$git_init" = 1 ]; then
+    git -C "$target" init -q
+    echo "gp32-new: initialized Git repository (no commit was created)"
+fi
+
+echo "gp32-new: created GP32 game project: $target"
+echo
+echo "Next steps:"
+echo "  1. open the folder in VS Code"
+echo "  2. select 'Dev Containers: Reopen in Container' (uses gp32-devbox:local)"
+echo "  3. build with 'make' (or the VS Code task 'GP32: Build')"
+echo "  4. run  with 'make run' (browser emulator) or 'make test' (headless)"

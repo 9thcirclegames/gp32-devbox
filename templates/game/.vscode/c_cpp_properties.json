@@ -1,0 +1,21 @@
+{
+    "configurations": [
+        {
+            "name": "GP32 (devkitARM)",
+            "compilerPath": "/opt/devkitpro/devkitARM/bin/arm-none-eabi-gcc",
+            "compilerArgs": ["-mtune=arm9tdmi"],
+            "intelliSenseMode": "gcc-arm",
+            "cStandard": "c11",
+            "cppStandard": "c++17",
+            "compileCommands": "${workspaceFolder}/build/release/compile_commands.json",
+            "includePath": [
+                "${workspaceFolder}/include",
+                "${workspaceFolder}/src",
+                "/opt/devkitpro/libmirko/include",
+                "/opt/devkitpro/devkitARM/arm-none-eabi/include"
+            ],
+            "defines": []
+        }
+    ],
+    "version": 4
+}

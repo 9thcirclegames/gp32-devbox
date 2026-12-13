@@ -1,0 +1,42 @@
+// Dev container for a GP32 game project.
+//
+// It uses the shared, prebuilt development image gp32-devbox:local, which is
+// built ONCE per machine from the gp32-devbox repository:
+//
+//     git clone <gp32-devbox-url>
+//     cd gp32-devbox
+//     docker build -t gp32-devbox:local -f docker/Dockerfile .
+//
+// (or `make image` inside the gp32-devbox checkout)
+//
+// If the image is missing, VS Code will fail with "Unable to find image
+// gp32-devbox:local". Build it first as shown above. See docs/projects.md.
+{
+    "name": "gp32-game",
+    "image": "gp32-devbox:local",
+    "remoteUser": "vscode",
+    "forwardPorts": [],
+    "portsAttributes": {
+        "8008-8098": {
+            "label": "GP32 emulator (browser)",
+            "onAutoForward": "notify"
+        }
+    },
+    // Optional: supply your own GP32 BIOS (e.g. gp32166m.bin, European
+    // firmware 1.6.6) by mounting the folder that contains it. The BIOS is
+    // never required for HLE/direct-load emulation of homebrew FXE files and
+    // must never be committed to Git.
+    //
+    // "mounts": ["source=${localEnv:USERPROFILE}\\.gp32\\bios,target=/opt/gp32/bios,type=bind,consistency=cached"]
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "ms-vscode.cpptools",
+                "ms-vscode.makefile-tools"
+            ],
+            "settings": {
+                "terminal.integrated.defaultProfile.linux": "bash"
+            }
+        }
+    }
+}

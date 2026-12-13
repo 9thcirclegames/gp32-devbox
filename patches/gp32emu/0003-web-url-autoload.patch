@@ -1,0 +1,40 @@
+--- a/web/gp32-wasm.js
++++ b/web/gp32-wasm.js
+@@ -1605,4 +1605,36 @@
+ bindInput();
+ bindFilesAndControls();
+ startGamepadPolling();
+-initWasm().catch(err => { setState('WASM load failed'); log(String(err && err.stack || err)); });
++const gp32DevboxWasmReady = initWasm().catch(err => { setState('WASM load failed'); log(String(err && err.stack || err)); });
++
++/*
++ * gp32-devbox: auto-load BIOS/media from ?bios= and ?load= URL parameters.
++ * Used by the containerized "gp32-run" wrapper so a built FXE can be opened
++ * directly in the browser without manual file picking. Media auto-starts in
++ * HLE/direct-load mode (no BIOS parameter); with a BIOS the normal BIOS boot
++ * flow applies and the user presses Start.
++ */
++(async () => {
++  await gp32DevboxWasmReady;
++  const params = new URLSearchParams(location.search);
++  const biosUrl = params.get('bios');
++  const mediaUrl = params.get('load');
++  if (!biosUrl && !mediaUrl) return;
++  const fetchFile = async url => {
++    const resp = await fetch(url);
++    if (!resp.ok) throw new Error(`${url}: HTTP ${resp.status}`);
++    const blob = await resp.blob();
++    const name = decodeURIComponent(new URL(url, location.href).pathname.split('/').pop() || 'file.bin');
++    return new File([blob], name);
++  };
++  try {
++    if (biosUrl) await loadBiosFile(await fetchFile(biosUrl));
++    if (mediaUrl) {
++      await loadGameFile(await fetchFile(mediaUrl));
++      if (params.get('autostart') !== '0' && !biosUrl) start();
++    }
++    log(`gp32-devbox: auto-loaded ${mediaUrl || biosUrl}`);
++  } catch (err) {
++    log(`gp32-devbox auto-load failed: ${err.message || err}`);
++  }
++})();

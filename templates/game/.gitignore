@@ -1,0 +1,25 @@
+# Build output
+build/
+
+# Linker/intermediate artifacts that may land at the project root
+*.elf
+*.fxe
+*.gxb
+*.bin
+*.map
+
+# Never commit GP32 BIOS images
+*.bin.bios
+gp32166m.bin
+gp32*.bin
+
+# Editors
+.vscode/*
+!.vscode/tasks.json
+!.vscode/settings.json
+!.vscode/c_cpp_properties.json
+!.vscode/launch.json
+
+# OS noise
+.DS_Store
+Thumbs.db

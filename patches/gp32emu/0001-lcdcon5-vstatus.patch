@@ -1,0 +1,59 @@
+--- a/src/s3c2400.c
++++ b/src/s3c2400.c
+@@ -538,6 +538,9 @@
+     return (uint32_t)(cnt - elapsed);
+ }
+ 
++/* LCDCON5[18:17] live VSTATUS field; defined near the LCD line helpers. */
++static uint32_t lcd_vstatus_field(const s3c2400_t *s);
++
+ static uint32_t io_read32(s3c2400_t *s, uint32_t addr) {
+     uint32_t off;
+     if (addr >= 0x14000000u && addr <= 0x1400003bu) return reg_array_read(s->memcon, sizeof(s->memcon), addr - 0x14000000u);
+@@ -552,6 +555,9 @@
+             uint32_t linecnt = (s->lcd_regs[0] & 1u) ? lcd_current_line_count(s) : 0u;
+             data = (data & ~0xfffc0000u) | ((linecnt & 0x3ffu) << 18);
+         }
++        if (off == 0x10u) {
++            data = (data & ~0x00060000u) | (lcd_vstatus_field(s) << 17);
++        }
+         return data;
+     }
+     if (addr >= 0x14a00400u && addr <= 0x14a007ffu) return lcd_palette_read32(s, addr - 0x14a00400u);
+@@ -618,6 +624,10 @@
+         uint32_t data = s->lcd_regs[0];
+         uint32_t linecnt = (data & 1u) ? lcd_current_line_count(s) : 0u;
+         return (data & ~0xfffc0000u) | ((linecnt & 0x3ffu) << 18);
++    }
++    case 0x14a00010u: {
++        uint32_t data = s->lcd_regs[4];
++        return (data & ~0x00060000u) | (lcd_vstatus_field(s) << 17);
+     }
+     case 0x15100014u: return pwm_current_count(s, 0u);
+     case 0x15100020u: return pwm_current_count(s, 1u);
+@@ -1016,6 +1026,25 @@
+     return frame_cycles ? frame_cycles : 1u;
+ }
+ 
++/*
++ * GP32 homebrew written with libmirko polls LCDCON5[18:17] as a live VSTATUS
++ * field (2 = active display line) while flipping framebuffers and updating
++ * the palette, mirroring the live LCDCON1[27:18] LINECNT field above. Real
++ * hardware updates these bits; synthesize the same field from the live LCD
++ * line counter so those polling loops terminate.
++ */
++static uint32_t lcd_vstatus_field(const s3c2400_t *s) {
++    if (!s || (s->lcd_regs[0] & 1u) == 0u) return 0u;
++    uint32_t visible = lcd_visible_lines(s);
++    uint64_t frame_cycles = lcd_panel_frame_cycles(s);
++    uint32_t total_lines = lcd_total_lines_for_visible(visible);
++    uint64_t line_cycles = frame_cycles / total_lines;
++    if (!line_cycles) line_cycles = 1u;
++    uint64_t line64 = (s->lcd_line_accum % frame_cycles) / line_cycles;
++    uint32_t line = (line64 >= total_lines) ? (total_lines - 1u) : (uint32_t)line64;
++    return (line < visible) ? 2u : 0u;
++}
++
+ static uint32_t lcd_current_line_count(const s3c2400_t *s) {
+     if (!s) return 0u;
+     uint32_t visible = lcd_visible_lines(s);

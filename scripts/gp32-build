@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# gp32-build - convenience wrapper around the project Makefile.
+#
+# Usage:
+#   gp32-build             # release build (make)
+#   gp32-build release     # release build
+#   gp32-build debug       # debug build
+#
+# Must be run from a GP32 game project directory (one with a Makefile that
+# includes the devkitPro gp32_rules).
+
+set -eu
+
+if [ ! -f ./Makefile ]; then
+    echo "gp32-build: no Makefile in $(pwd)" >&2
+    echo "gp32-build: run this from a GP32 game project (see gp32-new)" >&2
+    exit 1
+fi
+
+config="${1:-release}"
+case "$config" in
+    release) exec make ;;
+    debug)   exec make debug ;;
+    *)
+        echo "gp32-build: unknown configuration '$config' (use 'release' or 'debug')" >&2
+        exit 1
+        ;;
+esac

@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# gp32-doctor - verify the GP32 development environment inside the container.
+#
+# Checks the devkitPro toolchain, libmirko, the GP32 build rules, the FXE
+# conversion tools, the emulator, and workspace write permissions.
+#
+# Exit status: 0 if all checks pass, 1 if any check fails.
+
+set -u
+
+PASS=0
+FAIL=0
+
+ok()   { printf '  [PASS] %s\n' "$1"; PASS=$((PASS + 1)); }
+bad()  { printf '  [FAIL] %s\n' "$1"; FAIL=$((FAIL + 1)); }
+
+check_env() {
+    local name="$1" value="${!1:-}"
+    if [ -n "$value" ]; then ok "$name=$value"; else bad "$name is not set"; fi
+}
+
+check_file() {
+    if [ -e "$2" ]; then ok "$1"; else bad "$1 (missing: $2)"; fi
+}
+
+check_cmd() {
+    if command -v "$1" >/dev/null 2>&1; then
+        ok "$2"
+    else
+        bad "$2"
+    fi
+}
+
+echo "gp32-doctor: GP32 development environment report"
+echo "================================================"
+
+echo
+echo "Environment variables"
+echo "---------------------"
+check_env DEVKITPRO
+check_env DEVKITARM
+check_env GP32EMU_HOME
+check_env GP32_TEMPLATE
+
+echo
+echo "Toolchain"
+echo "---------"
+if command -v arm-none-eabi-gcc >/dev/null 2>&1; then
+    ok "arm-none-eabi-gcc $(arm-none-eabi-gcc --version | head -1)"
+else
+    bad "arm-none-eabi-gcc not found on PATH"
+fi
+if command -v arm-none-eabi-gdb >/dev/null 2>&1; then
+    ok "arm-none-eabi-gdb $(arm-none-eabi-gdb --version | head -1)"
+else
+    bad "arm-none-eabi-gdb not found"
+fi
+check_cmd make            "GNU make"
+check_cmd python3         "python3"
+check_cmd b2fxec          "b2fxec (FXE packaging, gp32-tools)"
+
+echo
+echo "GP32 SDK"
+echo "--------"
+check_file "gp32_rules (GP32 build rules)"      "$DEVKITARM/gp32_rules"
+check_file "base_rules (common build rules)"     "$DEVKITARM/base_rules"
+check_file "gp32.specs (linker specification)"   "$DEVKITARM/arm-none-eabi/lib/gp32.specs"
+check_file "libmirko headers"                    "$DEVKITPRO/libmirko/include/gp32.h"
+check_file "libmirkoSDK library"                 "$DEVKITPRO/libmirko/lib/libmirkoSDK.a"
+check_file "GP32 examples"                       "$DEVKITPRO/examples/gp32"
+
+echo
+echo "Emulator"
+echo "--------"
+check_file "gp32_headless runner"   "$GP32EMU_HOME/gp32_headless"
+check_file "browser frontend"       "$GP32EMU_HOME/web/index.html"
+check_file "wasm core"              "$GP32EMU_HOME/web/gp32_wasm_core.wasm"
+if [ -f /opt/gp32/gp32emu-commit.txt ]; then
+    ok "gp32emu commit $(cat /opt/gp32/gp32emu-commit.txt)"
+else
+    bad "gp32emu commit unknown (/opt/gp32/gp32emu-commit.txt missing)"
+fi
+if [ -f /opt/gp32/versions.txt ]; then
+    ok "version manifest /opt/gp32/versions.txt"
+else
+    bad "version manifest /opt/gp32/versions.txt missing"
+fi
+if ls /opt/gp32/bios/*.bin >/dev/null 2>&1; then
+    echo "  [INFO] user BIOS file(s) present in /opt/gp32/bios (optional)"
+else
+    echo "  [INFO] no BIOS mounted (HLE/direct-load mode is used; this is normal)"
+fi
+
+echo
+echo "Workspace"
+echo "----------"
+if touch .gp32-doctor-write-test 2>/dev/null; then
+    rm -f .gp32-doctor-write-test
+    ok "current directory is writable ($(pwd))"
+else
+    bad "current directory is not writable ($(pwd))"
+fi
+
+echo
+echo "Installed package versions"
+echo "--------------------------"
+if [ -f /opt/gp32/versions.txt ]; then
+    sed -n '6,$p' /opt/gp32/versions.txt | sed 's/^/  /'
+else
+    dkp-pacman -Q devkitARM libmirko gp32-tools 2>/dev/null | sed 's/^/  /'
+fi
+
+echo
+echo "Summary: $PASS passed, $FAIL failed"
+if [ "$FAIL" -ne 0 ]; then
+    echo "gp32-doctor: environment is NOT fully functional"
+    exit 1
+fi
+echo "gp32-doctor: environment is functional"
+exit 0

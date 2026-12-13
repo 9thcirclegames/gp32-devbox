@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# gp32-run - run a GP32 FXE in the emulator.
+#
+# Interactive (default):
+#   gp32-run game.fxe
+#     Starts the containerized browser frontend (gp32emu WebAssembly build)
+#     with the FXE pre-loaded. Prints the URL to open; VS Code forwards the
+#     port automatically when run in a Dev Container terminal. Stop with
+#     Ctrl+C.
+#
+#   Optional: --bios FILE   use a real BIOS file instead of HLE/direct-load
+#                           (the BIOS boots to its menu; press Start there)
+#
+# Headless:
+#   gp32-run --headless [--frames N] [--ppm FILE] game.fxe
+#     Runs the FXE for N frames (default 600) without a frontend, using the
+#     gp32emu headless core, and exits with the emulator's status. A frame
+#     capture can be written with --ppm. For automated validation with
+#     artifact and framebuffer checks, prefer `make test` (gp32-test).
+#
+# Environment:
+#   GP32_EMU_PORT   preferred port for the interactive frontend (default:
+#                   first free port from 8008 upward)
+
+set -eu
+
+GP32EMU_HOME="${GP32EMU_HOME:-/opt/gp32/gp32emu}"
+BIOS_DIR="/opt/gp32/bios"
+
+usage() {
+    sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
+    exit "${1:-0}"
+}
+
+headless=0
+frames=600
+ppm=""
+bios=""
+fxe=""
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --headless) headless=1 ;;
+        --frames)   frames="${2:?}"; shift ;;
+        --ppm)      ppm="${2:?}"; shift ;;
+        --bios)     bios="${2:?}"; shift ;;
+        -h|--help)  usage 0 ;;
+        -*)         echo "gp32-run: unknown option '$1'" >&2; usage 1 ;;
+        *)          fxe="$1" ;;
+    esac
+    shift
+done
+
+if [ -z "$fxe" ]; then
+    echo "gp32-run: no FXE given" >&2
+    usage 1
+fi
+if [ ! -f "$fxe" ]; then
+    echo "gp32-run: FXE not found: $fxe" >&2
+    exit 1
+fi
+fxe="$(cd "$(dirname "$fxe")" && pwd)/$(basename "$fxe")"
+
+if [ "$headless" = 1 ]; then
+    args=(--fxe "$fxe" --frames "$frames")
+    [ -n "$bios" ] && args=(--bios "$bios" "${args[@]}")
+    [ -n "$ppm" ] && args+=(--dump-frame "$ppm")
+    exec "$GP32EMU_HOME/gp32_headless" "${args[@]}"
+fi
+
+# ---- interactive: serve the WebAssembly frontend with the FXE pre-loaded ----
+
+WEB_DIR="$GP32EMU_HOME/web"
+for f in "$WEB_DIR/index.html" "$WEB_DIR/gp32-wasm.js" "$WEB_DIR/gp32_wasm_core.wasm"; do
+    if [ ! -f "$f" ]; then
+        echo "gp32-run: emulator frontend missing: $f" >&2
+        echo "gp32-run: rebuild the image (docker build -t gp32-devbox:local -f docker/Dockerfile .)" >&2
+        exit 1
+    fi
+done
+
+# pick a free port (default 8008, so parallel projects do not collide)
+port="${GP32_EMU_PORT:-8008}"
+port="$(python3 - "$port" <<'PY'
+import socket, sys
+start = int(sys.argv[1])
+for p in range(start, start + 200):
+    with socket.socket() as s:
+        if s.connect_ex(("127.0.0.1", p)) != 0:
+            print(p)
+            break
+PY
+)"
+
+# per-run copy of the frontend with the game in place (no writes to the image)
+serve_dir="$(mktemp -d /tmp/gp32-run.XXXXXX)"
+cp -R "$WEB_DIR"/. "$serve_dir"/
+cp "$fxe" "$serve_dir/game.fxe"
+if [ -n "$bios" ]; then
+    [ -f "$bios" ] || { echo "gp32-run: BIOS not found: $bios" >&2; exit 1; }
+    cp "$bios" "$serve_dir/bios.bin"
+    query="?bios=/bios.bin&load=/game.fxe"
+else
+    query="?load=/game.fxe"
+fi
+
+cleanup() {
+    kill "$server_pid" 2>/dev/null || true
+    rm -rf "$serve_dir"
+}
+trap cleanup EXIT INT TERM
+
+python3 -m http.server "$port" --bind 0.0.0.0 --directory "$serve_dir" &
+server_pid=$!
+
+echo
+echo "GP32 emulator running."
+echo "  Open in a browser:  http://localhost:${port}/${query}"
+echo "  Controls: arrows = D-pad, X/S = A/B, A/D = L/R, Enter = Start, Shift = Select"
+if [ -n "$bios" ]; then
+    echo "  A real BIOS is loaded: press Start in the emulator once the BIOS menu is up."
+else
+    echo "  HLE/direct-load mode (no BIOS): the game starts automatically."
+fi
+echo "  Stop the emulator server with Ctrl+C."
+echo
+
+wait "$server_pid"

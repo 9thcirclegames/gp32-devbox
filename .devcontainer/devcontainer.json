@@ -1,0 +1,37 @@
+// Dev container for the gp32-devbox repository itself.
+//
+// This container is used to develop and test the devbox: run the smoke tests,
+// iterate on the scripts and the template. It builds directly from the
+// repository's Dockerfile.
+//
+// Game projects do NOT use this file. They reference the prebuilt shared
+// image gp32-devbox:local (see templates/game/.devcontainer/devcontainer.json
+// and docs/projects.md).
+{
+    "name": "gp32-devbox",
+    "build": {
+        "dockerfile": "../docker/Dockerfile",
+        "context": ".."
+    },
+    "remoteUser": "vscode",
+    // The emulator web frontend server started by "make run" / gp32-run.
+    // VS Code also auto-forwards the dynamically chosen port.
+    "forwardPorts": [],
+    "portsAttributes": {
+        "8008-8098": {
+            "label": "GP32 emulator (browser)",
+            "onAutoForward": "notify"
+        }
+    },
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "ms-vscode.cpptools",
+                "ms-vscode.makefile-tools"
+            ],
+            "settings": {
+                "terminal.integrated.defaultProfile.linux": "bash"
+            }
+        }
+    }
+}

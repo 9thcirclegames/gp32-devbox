@@ -1,0 +1,10 @@
+{
+    "files.eol": "\n",
+    "files.trimTrailingWhitespace": true,
+    "editor.insertSpaces": true,
+    "editor.tabSize": 4,
+    "C_Cpp.formatting": "clangFormat",
+    "files.associations": {
+        "gp32.h": "c"
+    }
+}

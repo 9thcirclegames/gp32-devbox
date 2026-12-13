@@ -1,0 +1,97 @@
+# Emulator (GP32emu)
+
+The environment uses GP32emu, the optimized GP32 emulator from
+<https://github.com/gameblabla/gp32emu>, built inside the development image
+at the pinned commit `6e5091f115fb1976f128a9696f59b2e421eb62b0`
+(see `docker/Dockerfile`).
+
+Two frontends are built:
+
+1. **`gp32_headless`** - a no-GUI runner used by `make test`, `make headless`
+   and `gp32-run --headless`.
+2. **WebAssembly browser frontend** - used by `make run` / `gp32-run` for
+   interactive play, served by a small HTTP server inside the container so
+   that nothing graphical is needed on the Windows host.
+
+## Executing games
+
+```
+# interactive: prints a URL; open it in a browser; game auto-loads and starts
+gp32-run build/release/mygame.fxe
+
+# headless: run 600 frames, exit code reflects emulator status
+gp32-run --headless --frames 600 --ppm frame.ppm build/release/mygame.fxe
+
+# automated validation (ELF + FXE + emulator + framebuffer checks)
+make test
+```
+
+The headless runner supports, among others: `--frames N`, `--cycles N`,
+`--dump-frame out.ppm`, `--dump-at CYC:out.ppm`, `--dump-regs`,
+`--dump-lcd-regs`, `--dump-mem ADDR LEN out.bin`, `--buttons MASK`,
+`--button-at CYC:MASK`, `--input-script script.txt`, `--record-mkv out.mkv`,
+`--trace`, `--jit`/`--no-jit`, `--progress`. See `gp32_headless` with no
+arguments for the full usage text.
+
+Keyboard mapping in the browser frontend: arrows = D-pad, X/S = A/B,
+A/D = L/R, Enter = Start, Shift = Select (remappable from the page panel;
+Gamepad API controllers and touch controls also work).
+
+## BIOS handling
+
+- **No BIOS is required** for homebrew FXE files: the emulator uses
+  HLE/direct-load mode automatically. This is the mode used by `make run`
+  and `make test`.
+- A real BIOS can be supplied for maximum compatibility (for example the
+  European firmware image `gp32166m.bin`). Mount the folder containing it
+  at `/opt/gp32/bios` (see the commented `mounts` entry in the template's
+  `.devcontainer/devcontainer.json`) and run
+  `gp32-run --bios /opt/gp32/bios/gp32166m.bin game.fxe`.
+- **No proprietary BIOS file is distributed with this environment**, and
+  BIOS files must never be committed to Git (`.gitignore` excludes them).
+
+## Applied compatibility patches
+
+The pinned GP32emu commit does not run libmirko-based homebrew out of the
+box. Three small, documented patches are applied at image build time
+(`patches/gp32emu/`):
+
+| Patch | Problem | Fix |
+|-------|---------|-----|
+| `0001-lcdcon5-vstatus.patch` | libmirko's `gp_setFramebuffer`/`gp_initFramebuffer` poll `LCDCON5[18:17]` as a live VSTATUS field ("wait for active line"). GP32emu only modeled live status in `LCDCON1`, so every libmirko program hung forever at init. | Synthesize `LCDCON5[18:17]` from the same live LCD line counter already used for `LCDCON1` (in both IO read paths). Strictly closer to real hardware. |
+| `0002-fine-run-slice.patch` | `gp_waitVsync` polls `LCDCON1` LINECNT for specific values (1, 319). The ARM core ran in 32768-cycle slices and the SOC tick only ran between slices, so the polled value was frozen for ~20 scan lines and the loop starved. | Reduce the execution slice to 1024 cycles so live LCD status fields are observable by polling loops in every frontend. |
+| `0003-web-url-autoload.patch` | The browser frontend could only load FXE via file picker / drag-and-drop. | Add `?bios=`/`?load=`/`?autostart=` URL parameters so `gp32-run` can pre-load the built FXE. |
+
+Patches 1 and 2 were validated by executing the official devkitPro
+libmirko hello-world example and this template's demo game headlessly
+(before: hang at framebuffer init, black frame; after: correct render).
+Patch 3 was validated with a scripted headless-Chrome session: page opens,
+FXE auto-loads, emulator state reaches `running`, and the canvas shows the
+expected picture.
+
+When updating the GP32emu commit, re-check whether these patches are still
+needed; delete them if upstream fixed the behavior.
+
+## Known limitations (documented, tested where noted)
+
+- **HLE vs real firmware**: HLE/direct-load implements enough of the boot
+  flow to run homebrew FXE files, but not all BIOS services. Some
+  commercial titles require a real BIOS. Compatibility on the emulator is
+  never a guarantee of compatibility on hardware.
+- **SmartMedia**: SMC images can be run via `--smc` and SmartMedia writes
+  are emulated (`--save-smc`), but the *filesystem-level* behavior of the
+  real firmware's file manager is not modeled; libmirko `fileio.h` file
+  access against SMC may behave differently than on hardware. Not exercised
+  by the template.
+- **Audio**: the headless runner can dump WAV/record MKV; the browser
+  frontend uses an AudioWorklet. Browsers may require a user gesture
+  before audio starts (click the page once if sound is missing).
+- **Graphics**: 16-bpp and 8-bpp modes used by libmirko render correctly
+  (validated). The optional LCD persistence / frame interpolation effects
+  are off by default.
+- **No GDB stub**: GP32emu has no external debugger protocol at this
+  commit (see [debugging.md](debugging.md)).
+- **WASM build**: uses the portable bytecode interpreter only (the x86_64
+  dynarec is not available in WebAssembly); performance is adequate for
+  development.
+- The frame dump of the headless runner is a 240x320 portrait PPM.

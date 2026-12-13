@@ -1,0 +1,81 @@
+{
+    // See https://go.microsoft.com/fwlink/?LinkId=733558
+    // for the documentation about the tasks.json format
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "GP32: Build",
+            "command": "make",
+            "type": "shell",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": ["$gcc"],
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "shared",
+                "clear": true
+            }
+        },
+        {
+            "label": "GP32: Build Debug",
+            "command": "make debug",
+            "type": "shell",
+            "group": "build",
+            "problemMatcher": ["$gcc"]
+        },
+        {
+            "label": "GP32: Clean",
+            "command": "make clean",
+            "type": "shell",
+            "problemMatcher": []
+        },
+        {
+            "label": "GP32: Rebuild",
+            "command": "make rebuild",
+            "type": "shell",
+            "group": "build",
+            "problemMatcher": ["$gcc"]
+        },
+        {
+            "label": "GP32: Run Emulator",
+            "command": "make run",
+            "type": "shell",
+            // Long-running emulator web server: stop it with Ctrl+C.
+            "isBackground": true,
+            "problemMatcher": [],
+            "presentation": {
+                "panel": "dedicated",
+                "clear": true
+            }
+        },
+        {
+            "label": "GP32: Run Headless",
+            "command": "make headless",
+            "type": "shell",
+            "problemMatcher": []
+        },
+        {
+            "label": "GP32: Test",
+            "command": "make test",
+            "type": "shell",
+            "group": "test",
+            "problemMatcher": []
+        },
+        {
+            "label": "GP32: Toolchain Doctor",
+            "command": "make doctor",
+            "type": "shell",
+            "problemMatcher": []
+        },
+        {
+            "label": "GP32: Disassemble (debug ELF)",
+            "command": "make debug && arm-none-eabi-objdump -dS build/debug/*.elf",
+            "type": "shell",
+            "problemMatcher": []
+        }
+    ]
+}

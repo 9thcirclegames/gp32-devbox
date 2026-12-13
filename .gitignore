@@ -1,0 +1,7 @@
+# never commit BIOS images
+*.bin
+gp32166m.bin
+
+# OS noise
+.DS_Store
+Thumbs.db

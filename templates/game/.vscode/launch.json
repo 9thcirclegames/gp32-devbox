@@ -1,0 +1,11 @@
+{
+    // Intentionally no launch configurations.
+    //
+    // gp32emu does not expose a GDB stub (or any other external debugger
+    // protocol), so there is no real target to attach a debugger to.
+    // See docs/debugging.md in the gp32-devbox repository for what IS
+    // available: ELF/objdump inspection, emulator register/memory dumps,
+    // and frame captures.
+    "version": "0.2.0",
+    "configurations": []
+}
