@@ -70,6 +70,13 @@ if [ ! -f "$fxe" ]; then
 fi
 fxe="$(cd "$(dirname "$fxe")" && pwd)/$(basename "$fxe")"
 
+# media type: .smc card images run with --smc (direct SmartMedia boot, or real
+# firmware boot when a BIOS is installed); everything else is a bare FXE
+media="fxe"
+case "$fxe" in
+    *.smc) media="smc" ;;
+esac
+
 # Auto-detect a user-supplied BIOS in the shared /opt/gp32/bios mount
 # (Docker volume gp32-bios; install with `make install-bios FILE=...` from
 # the gp32-devbox checkout). Use --no-bios to force HLE/direct-load mode.
@@ -81,7 +88,7 @@ if [ "$no_bios" != 1 ] && [ -z "$bios" ]; then
 fi
 
 if [ "$headless" = 1 ]; then
-    args=(--fxe "$fxe" --frames "$frames")
+    args=(--"$media" "$fxe" --frames "$frames")
     [ -n "$bios" ] && args=(--bios "$bios" "${args[@]}")
     [ -n "$ppm" ] && args+=(--dump-frame "$ppm")
     exec "$GP32EMU_HOME/gp32_headless" "${args[@]}"
@@ -114,15 +121,15 @@ PY
 # per-run copy of the frontend with the game in place (no writes to the image)
 serve_dir="$(mktemp -d /tmp/gp32-run.XXXXXX)"
 cp -R "$WEB_DIR"/. "$serve_dir"/
-cp "$fxe" "$serve_dir/game.fxe"
+cp "$fxe" "$serve_dir/game.$media"
 if [ -n "$bios" ]; then
     [ -f "$bios" ] || { echo "gp32-run: BIOS not found: $bios" >&2; exit 1; }
     cp "$bios" "$serve_dir/bios.bin"
-    autoload='{"bios":"/bios.bin","load":"/game.fxe"}'
-    query="?bios=/bios.bin&load=/game.fxe"
+    autoload='{"bios":"/bios.bin","load":"/game.$media"}'
+    query="?bios=/bios.bin&load=/game.$media"
 else
-    autoload='{"load":"/game.fxe"}'
-    query="?load=/game.fxe"
+    autoload='{"load":"/game.$media"}'
+    query="?load=/game.$media"
 fi
 
 # Inject the auto-load config into the served page. The emulator frontend

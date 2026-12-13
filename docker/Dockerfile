@@ -45,6 +45,7 @@ RUN apt-get update \
         less \
         lld \
         make \
+        mtools \
         ninja-build \
         openssh-client \
         patch \

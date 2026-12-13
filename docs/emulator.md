@@ -92,6 +92,26 @@ expected picture.
 When updating the GP32emu commit, re-check whether these patches are still
 needed; delete them if upstream fixed the behavior.
 
+## SmartMedia card images
+
+`gp32-smc` (exposed as `make smc` in game projects) packages the built
+FXE and the `assets/` directory into a 16 MB SSFDC card image with the
+GP32 GPMM layout (`gpmm/<appid>.fxe` + `gpmm/<appid>/...`), the same
+structure the real firmware and libmirko expect:
+
+    make smc        # build/release/<appid>.smc
+    make run-smc    # boot the image in the browser emulator
+    gp32-run --headless --frames 300 build/release/<appid>.smc
+
+Direct-booting an SMC image works in the emulator (validated by the
+smoke tests) and on real hardware the image is exactly what you flash
+with your card-transfer tool. `gp32-run` auto-detects `.smc` files and
+serves them to the browser frontend like an FXE.
+
+With a real BIOS installed, booting an SMC image goes through the
+actual firmware menu, which is the closest emulator experience to the
+real console.
+
 ## Known limitations (documented, tested where noted)
 
 - **HLE vs real firmware**: HLE/direct-load implements enough of the boot
@@ -100,9 +120,13 @@ needed; delete them if upstream fixed the behavior.
   never a guarantee of compatibility on hardware.
 - **SmartMedia**: SMC images can be run via `--smc` and SmartMedia writes
   are emulated (`--save-smc`), but the *filesystem-level* behavior of the
-  real firmware's file manager is not modeled; libmirko `fileio.h` file
-  access against SMC may behave differently than on hardware. Not exercised
-  by the template.
+  real firmware's file manager is not modeled. Moreover the emulator's
+  GPIO NAND model does not implement the low-level SSFDC read protocol
+  that libmirko's `smc_read`/`smc_fopen` use: the ID handshake returns
+  corrupted values and libmirko reports a missing card. Runtime asset
+  loading from SMC therefore does not work in the emulator (diagnosed;
+  would need a bit-level protocol patch); use compiled-in assets for
+  development and SMC images for real-hardware deployment.
 - **Audio**: the headless runner can dump WAV/record MKV; the browser
   frontend uses an AudioWorklet. Browser autoplay policy: the machine runs
   immediately, audio starts with your first click/keypress on the page

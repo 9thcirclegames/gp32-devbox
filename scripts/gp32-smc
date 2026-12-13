@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# gp32-smc - build a SmartMedia card image from a built game project.
+#
+# Usage:
+#   gp32-smc [PROJECT_DIR]
+#
+# Creates build/release/<app>.smc: a 16 MB SSFDC card image in the exact
+# layout the real GP32 and the emulator's SmartMedia controller expect:
+#
+#   physical block 0        CIS/erased block (spare erased, skipped by all)
+#   physical blocks 1-1000  FAT volume, logical blocks 0-999
+#                           (SSFDC block address in spare bytes 6-7)
+#   physical blocks 1001+   erased spare blocks
+#
+# Filesystem (FAT12, CHS 500/4/16 = 32000 sectors, 8 KiB clusters):
+#     \GPMM\<app>.fxe           the executable
+#     \GPMM\<app>\...           everything from the project's assets/ folder
+#
+# The game reads its assets with the libmirko smc_* API (hardware-level FAT
+# access), e.g. smc_read("dev0:\\gpmm\\<app>\\data.bin", ...).
+#
+# Run the result with:
+#   gp32-run build/release/<app>.smc          (browser; with a BIOS the real
+#                                             firmware boots it from menu)
+#   gp32-run --headless build/release/<app>.smc
+
+set -eu
+
+usage() { sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+
+dir=.
+args=()
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -h|--help) usage 0 ;;
+        *) args+=("$1") ;;
+    esac
+    shift
+done
+[ "${#args[@]}" -le 1 ] || { echo "gp32-smc: too many arguments" >&2; usage 1; }
+[ "${#args[@]}" -eq 1 ] && dir="${args[0]}"
+
+command -v mformat >/dev/null || { echo "gp32-smc: mtools not installed" >&2; exit 1; }
+
+# find the built FXE
+fxe=""
+for f in "$dir"/build/release/*.fxe; do
+    if [ -f "$f" ]; then
+        [ -z "$fxe" ] || { echo "gp32-smc: multiple .fxe in build/release; expected one" >&2; exit 1; }
+        fxe="$f"
+    fi
+done
+[ -n "$fxe" ] || { echo "gp32-smc: no .fxe found in $dir/build/release (run make first)" >&2; exit 1; }
+
+app="$(basename "$fxe" .fxe)"
+out="$dir/build/release/$app.smc"
+assets="$dir/assets"
+fat_tmp="$(mktemp /tmp/gp32-fat.XXXXXX)"
+trap 'rm -f "$fat_tmp"' EXIT
+
+# ---- 1. plain FAT12 volume: SSFDC 16 MB CHS (500/4/16) = 32000 sectors ----
+dd if=/dev/zero of="$fat_tmp" bs=512 count=32000 2>/dev/null
+mformat -C -i "$fat_tmp" -v GP32 -c 16 -t 500 -h 4 -n 16 ::
+
+mmd   -i "$fat_tmp" ::/GPMM
+mcopy -i "$fat_tmp" "$fxe" ::/GPMM/$app.fxe
+
+if [ -d "$assets" ] && [ -n "$(find "$assets" -type f ! -name '.*' -print -quit)" ]; then
+    mmd -i "$fat_tmp" "::/GPMM/$app"
+    # create asset subdirectories first (find output is parent-before-child)
+    ( cd "$assets" && find . -type d -not -path './.git*' -mindepth 1 \
+        | sed 's|^\./||' ) | while read -r sub; do
+        mmd -i "$fat_tmp" "::/GPMM/$app/$sub"
+    done
+    # then copy each file
+    ( cd "$assets" && find . -type f ! -name '.*' \
+        | sed 's|^\./||' ) | while read -r f; do
+        mcopy -i "$fat_tmp" "$assets/$f" "::/GPMM/$app/$f"
+    done
+fi
+
+# ---- 2. interleave into 528-byte NAND pages (SSFDC card layout) ----------
+python3 - "$fat_tmp" "$out" <<'PY'
+import sys
+
+src_path, out_path = sys.argv[1], sys.argv[2]
+data = open(src_path, "rb").read()
+
+PAGES_PER_BLOCK = 32
+SECTOR = 512
+SPARE = 16
+PAGE = SECTOR + SPARE          # 528
+
+FAT_BLOCKS = 32000 // PAGES_PER_BLOCK      # 1000 logical blocks
+PHYS_BLOCKS = 1024                         # 16 MiB NAND device
+
+assert len(data) == FAT_BLOCKS * PAGES_PER_BLOCK * SECTOR
+
+out = bytearray(b"\xFF" * (PHYS_BLOCKS * PAGES_PER_BLOCK * PAGE))
+
+def baa(lba):
+    # SSFDC block address area: 0x1000 | LBA<<1 | parity bit.
+    # parity bit must equal XOR of bits 1..15, i.e. 1 ^ parity(LBA bits).
+    v = 0x1000 | (lba << 1)
+    p = 1
+    for i in range(10):
+        p ^= (lba >> i) & 1
+    return v | p
+
+for b in range(1, FAT_BLOCKS + 1):          # physical blocks 1..1000
+    lba = b - 1
+    v = baa(lba)
+    for p in range(PAGES_PER_BLOCK):
+        base = (b * PAGES_PER_BLOCK + p) * PAGE
+        src = (lba * PAGES_PER_BLOCK + p) * SECTOR
+        out[base:base + SECTOR] = data[src:src + SECTOR]
+        # spare: bytes 0-5 status (0xFF = good/erased), 6-7 BAA (big-endian),
+        # 8-15 ECC (not verified on read by the tool chain; left 0xFF)
+        out[base + SECTOR + 6] = (v >> 8) & 0xFF
+        out[base + SECTOR + 7] = v & 0xFF
+
+open(out_path, "wb").write(out)
+print(f"gp32-smc: {PHYS_BLOCKS} blocks x {PAGES_PER_BLOCK} pages x {PAGE} bytes")
+PY
+
+echo "gp32-smc: built $out"
+echo "  \\GPMM\\$app.fxe  +  \\GPMM\\$app\\ (assets)"
+mdir -i "$fat_tmp" ::/GPMM | head -12 | sed 's/^/  /'
+echo "Run it with: gp32-run $out   (or gp32-run --headless $out)"
