@@ -1,70 +1,65 @@
 # Assets
 
-Game assets live in this directory. The Makefile compiles every `.bmp`
-and `.bin` file found here directly INTO the FXE, which is the primary
-and simplest asset mechanism (same one used by the official devkitPro
-`gp32-examples`, e.g. the `sprite` demo).
+Game assets live in this directory and are read through the small
+asset API in `include/asset.h`, so the same source works with the
+assets compiled into the executable or streamed from the SmartMedia
+card:
 
-## 1. Assets compiled into the FXE (recommended)
+```c
+#include "asset.h"
 
-Build pipeline (automatic, no Makefile edits needed):
+static unsigned char level[8192];
+
+int n = asset_read("level1.bin", level, sizeof level);  /* -1 if missing */
+int sz = asset_size("level1.bin");
+```
+
+## ASSET_SRC=embedded (default)
+
+Every `.bmp` and `.bin` file here is compiled INTO the FXE:
 
     logo.bmp  --bmp2bin -x-->  logo.bin  --bin2s-->  logo.o + logo_bin.h
 
-In C:
+plus a generated lookup table (`gp32-assettable`) that backs
+`asset_read`/`asset_size`. Works everywhere, including the emulator,
+and the whole payload is crunched by `b2fxec` at no cost to you.
+
+Direct access to the linked data is also possible when the zero-copy
+pointer matters (sprites drawn every frame):
 
 ```c
-#include "logo_bin.h"          /* generated in build/<config>/; include it
-                                  BEFORE gp32.h (see note below) */
+#include "logo_bin.h"   /* must come BEFORE gp32.h: the generated header
+                           includes <stddef.h>, which conflicts with the
+                           size_t macro defined by gp32.h */
 #include "gp32.h"
 
 gp_drawSpriteH((u16 *)logo_bin, x, y, framebuffer);
 ```
 
-Include order note: the generated `*_bin.h` includes `<stddef.h>`,
-while `gp32.h`/`cpp_prototypes.h` does `#define size_t int`. If
-`gp32.h` comes first, that macro corrupts the `size_t` typedef in
-`<stddef.h>` and the build fails with "two or more data types in
-declaration specifiers". Always include generated asset headers
-before `gp32.h`.
+## ASSET_SRC=smc (hardware streaming)
 
-- `bmp2bin -x` converts a 24-bit uncompressed BMP to raw 16-bit GP32
-  pixels and prepends the libmirko sprite header (`SHEADER` in
-  `sprite.h`: magic, width, height), so the `gp_drawSpriteH*` functions
-  read the size from the data itself.
-- `bin2s` links the data and generates `logo_bin.h`, which declares
-  `logo_bin[]`, `logo_bin_end[]` and `logo_bin_size`.
-- Drop `-x` (edit the `%.bin: %.bmp` rule in the Makefile) for
-  headerless pixel data; then draw it with `gp_drawSprite` /
-  `gp_drawSpriteT`, passing the size yourself.
-- Raw `.bin` files (any format you like: maps, levels, audio) follow the
-  same path: `data.bin` -> `data_bin[]` + `data_bin.h`.
-- Caveat: `foo.bmp` and `foo.bin` would both map to the symbol
-  `foo_bin`; keep the basenames unique.
+`make ASSET_SRC=smc` builds the same sources reading assets at
+runtime from the card (`\gpmm\<appid>\<name>` via libmirko `smc_*`),
+without embedding any data (output in `build/<config>-smc`). Use this
+when assets do not fit RAM comfortably: audio, cutscenes, big level
+banks. Both modes serve identical bytes behind identical names —
+`gp32-smc` converts `.bmp` with the same `bmp2bin -x`.
 
-Keep the total FXE size in mind: GP32 work RAM is 8 MB (the FXE is
-loaded there whole), so for large data the SmartMedia route below is
-the right tool.
+Card image for a streaming build:
 
-## 2. Assets on the SmartMedia card (real hardware)
+    make smc ASSET_SRC=smc
 
-On a real console, games shipped the FXE as `gpmm/<appid>.fxe` plus
-asset files in `gpmm/<appid>/`, read at runtime through the libmirko
-SmartMedia filesystem (`smc_read`, `smc_fopen` in `gp32.h`):
+which packages the small FXE plus the converted assets in
+`build/<config>-smc/<appid>.smc`.
 
-```c
-smc_file *f = smc_fopen("dev0:\\gpmm\\<appid>\\level1.bin", "r");
-```
+## Limits and constraints
 
-`make smc` packages the built FXE and this `assets/` directory into a
-flashable card image (`build/<config>/<appid>.smc`, GPMM layout, ready
-for your Windows SmartMedia tool). `make run-smc` boots that image in
-the browser emulator.
-
-Emulator limitation: direct-booting an SMC image works, but the
-libmirko SmartMedia *read* API does not work in gp32emu (its GPIO NAND
-model does not implement the protocol libmirko uses), so a program
-that calls `smc_read`/`smc_fopen` will report a missing card inside
-the emulator. Compiled-in assets (mechanism 1) are therefore the way
-to go while developing against the emulator; the SMC image remains the
-correct deployment format for real hardware.
+- **Keep this directory flat** (no subdirectories): embedded symbol
+  names are basenames, so `a/x.bin` and `b/x.bin` would collide.
+  Subdirectories are fine on the card but not in embedded mode.
+- **Emulator**: `ASSET_SRC=smc` file reads work on real hardware only.
+  gp32emu does not implement the low-level card protocol libmirko
+  uses (see docs/emulator.md); `asset_read` will return -1 inside the
+  emulator. Develop with the default, validate streaming on hardware.
+- Keep the uncompressed FXE under the 8 MB work RAM: on a streaming
+  build the FXE itself must fit; the rest can live on the card.

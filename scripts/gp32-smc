@@ -2,7 +2,9 @@
 # gp32-smc - build a SmartMedia card image from a built game project.
 #
 # Usage:
-#   gp32-smc [PROJECT_DIR]
+#   gp32-smc [PROJECT_DIR] [FXE]
+#     FXE (optional) - explicit executable; without it the single .fxe in
+#     PROJECT_DIR/build/*/ is used.
 #
 # Creates build/release/<app>.smc: a 16 MB SSFDC card image in the exact
 # layout the real GP32 and the emulator's SmartMedia controller expect:
@@ -14,10 +16,13 @@
 #
 # Filesystem (FAT12, CHS 500/4/16 = 32000 sectors, 8 KiB clusters):
 #     \GPMM\<app>.fxe           the executable
-#     \GPMM\<app>\...           everything from the project's assets/ folder
+#     \GPMM\<app>\...           the project's assets/ (README.md excluded;
+#                               .bmp files are converted with bmp2bin -x, so
+#                               the on-card bytes match the embedded build)
 #
-# The game reads its assets with the libmirko smc_* API (hardware-level FAT
-# access), e.g. smc_read("dev0:\\gpmm\\<app>\\data.bin", ...).
+# The game reads its assets through the asset API (include/asset.h,
+# ASSET_SRC=smc), which maps "name.bin" to \gpmm\<app>\name.bin via the
+# libmirko smc_* API (hardware-level FAT access).
 #
 # Run the result with:
 #   gp32-run build/release/<app>.smc          (browser; with a BIOS the real
@@ -29,6 +34,7 @@ set -eu
 usage() { sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
 dir=.
+fxe=""
 args=()
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -37,26 +43,31 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
-[ "${#args[@]}" -le 1 ] || { echo "gp32-smc: too many arguments" >&2; usage 1; }
-[ "${#args[@]}" -eq 1 ] && dir="${args[0]}"
+[ "${#args[@]}" -le 2 ] || { echo "gp32-smc: too many arguments" >&2; usage 1; }
+[ "${#args[@]}" -ge 1 ] && dir="${args[0]}"
+[ "${#args[@]}" -eq 2 ] && fxe="${args[1]}"
 
 command -v mformat >/dev/null || { echo "gp32-smc: mtools not installed" >&2; exit 1; }
 
 # find the built FXE
-fxe=""
-for f in "$dir"/build/release/*.fxe; do
-    if [ -f "$f" ]; then
-        [ -z "$fxe" ] || { echo "gp32-smc: multiple .fxe in build/release; expected one" >&2; exit 1; }
-        fxe="$f"
-    fi
-done
-[ -n "$fxe" ] || { echo "gp32-smc: no .fxe found in $dir/build/release (run make first)" >&2; exit 1; }
+if [ -n "$fxe" ]; then
+    [ -f "$fxe" ] || { echo "gp32-smc: no such FXE: $fxe" >&2; exit 1; }
+else
+    for f in "$dir"/build/*/*.fxe; do
+        if [ -f "$f" ]; then
+            [ -z "$fxe" ] || { echo "gp32-smc: multiple .fxe in build/*; expected one (pass the FXE path explicitly or run make clean)" >&2; exit 1; }
+            fxe="$f"
+        fi
+    done
+    [ -n "$fxe" ] || { echo "gp32-smc: no .fxe found in $dir/build (run make first)" >&2; exit 1; }
+fi
 
 app="$(basename "$fxe" .fxe)"
-out="$dir/build/release/$app.smc"
+out="$(dirname "$fxe")/$app.smc"
 assets="$dir/assets"
 fat_tmp="$(mktemp /tmp/gp32-fat.XXXXXX)"
-trap 'rm -f "$fat_tmp"' EXIT
+stage="$(mktemp -d /tmp/gp32-stage.XXXXXX)"
+trap 'rm -rf "$fat_tmp" "$stage"' EXIT
 
 # ---- 1. plain FAT12 volume: SSFDC 16 MB CHS (500/4/16) = 32000 sectors ----
 dd if=/dev/zero of="$fat_tmp" bs=512 count=32000 2>/dev/null
@@ -65,17 +76,28 @@ mformat -C -i "$fat_tmp" -v GP32 -c 16 -t 500 -h 4 -n 16 ::
 mmd   -i "$fat_tmp" ::/GPMM
 mcopy -i "$fat_tmp" "$fxe" ::/GPMM/$app.fxe
 
-if [ -d "$assets" ] && [ -n "$(find "$assets" -type f ! -name '.*' -print -quit)" ]; then
+if [ -d "$assets" ] && [ -n "$(find "$assets" -type f ! -name '.*' ! -name 'README.md' -print -quit)" ]; then
     mmd -i "$fat_tmp" "::/GPMM/$app"
+    # Stage the assets, converting .bmp with bmp2bin -x exactly like the
+    # embedded build pipeline, so both asset modes (ASSET_SRC=embedded|smc)
+    # see identical bytes behind the same file names.
+    ( cd "$assets" && find . -type f ! -name '.*' ! -name 'README.md' \
+        | sed 's|^\./||' ) | while read -r f; do
+        mkdir -p "$stage/$(dirname "$f")"
+        case "$f" in
+            *.bmp) bmp2bin -x "$assets/$f" "$stage/${f%.bmp}.bin" 2>/dev/null ;;
+            *)     cp "$assets/$f" "$stage/$f" ;;
+        esac
+    done
     # create asset subdirectories first (find output is parent-before-child)
-    ( cd "$assets" && find . -type d -not -path './.git*' -mindepth 1 \
+    ( cd "$stage" && find . -type d -not -path './.git*' -mindepth 1 \
         | sed 's|^\./||' ) | while read -r sub; do
         mmd -i "$fat_tmp" "::/GPMM/$app/$sub"
     done
     # then copy each file
-    ( cd "$assets" && find . -type f ! -name '.*' \
+    ( cd "$stage" && find . -type f ! -name '.*' \
         | sed 's|^\./||' ) | while read -r f; do
-        mcopy -i "$fat_tmp" "$assets/$f" "::/GPMM/$app/$f"
+        mcopy -i "$fat_tmp" "$stage/$f" "::/GPMM/$app/$f"
     done
 fi
 
@@ -126,4 +148,7 @@ PY
 echo "gp32-smc: built $out"
 echo "  \\GPMM\\$app.fxe  +  \\GPMM\\$app\\ (assets)"
 mdir -i "$fat_tmp" ::/GPMM | head -12 | sed 's/^/  /'
+if [ -d "$assets" ]; then
+    mdir -i "$fat_tmp" "::/GPMM/$app" 2>/dev/null | head -12 | sed 's/^/  /'
+fi
 echo "Run it with: gp32-run $out   (or gp32-run --headless $out)"

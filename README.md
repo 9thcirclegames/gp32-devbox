@@ -71,7 +71,7 @@ make debug      # debug build with symbols
 make run        # browser emulator, FXE auto-loaded and started
 make headless   # run N frames in the headless emulator
 make test       # validate ELF + FXE + emulator run + framebuffer content
-make smc        # SmartMedia card image: <name>.smc (FXE + assets/, GPMM layout)
+make smc        # SmartMedia card image: <name>.smc (FXE + converted assets)
 make run-smc    # boot the card image in the browser emulator
 make doctor     # environment check
 make clean      # remove build/
@@ -82,9 +82,11 @@ make rebuild
 in your browser. Controls: arrows = D-pad, X/S = A/B, A/D = L/R,
 Enter = Start, Shift = Select.
 
-Assets (`.bmp`/`.bin` files in `assets/`) are compiled into the FXE:
-`logo.bmp` becomes symbol `logo_bin` plus a generated `logo_bin.h`
-(see `assets/README.md` in the generated project).
+Assets (`.bmp`/`.bin` files in `assets/`) are compiled into the FXE by
+default and read through the `asset_read()`/`asset_size()` API
+(`include/asset.h`). `make ASSET_SRC=smc` builds the same sources
+streaming the assets from the SmartMedia card instead, for data too big
+for RAM; details and emulator limits in `assets/README.md`.
 
 ### Real BIOS (optional, permanent)
 

@@ -97,7 +97,9 @@ needed; delete them if upstream fixed the behavior.
 `gp32-smc` (exposed as `make smc` in game projects) packages the built
 FXE and the `assets/` directory into a 16 MB SSFDC card image with the
 GP32 GPMM layout (`gpmm/<appid>.fxe` + `gpmm/<appid>/...`), the same
-structure the real firmware and libmirko expect:
+structure the real firmware and libmirko expect. `.bmp` assets are
+converted with `bmp2bin -x` exactly like the embedded pipeline, so
+both asset modes (`ASSET_SRC=embedded|smc`) see identical bytes:
 
     make smc        # build/release/<appid>.smc
     make run-smc    # boot the image in the browser emulator
