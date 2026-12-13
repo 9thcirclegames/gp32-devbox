@@ -60,7 +60,8 @@ box. Three small, documented patches are applied at image build time
 |-------|---------|-----|
 | `0001-lcdcon5-vstatus.patch` | libmirko's `gp_setFramebuffer`/`gp_initFramebuffer` poll `LCDCON5[18:17]` as a live VSTATUS field ("wait for active line"). GP32emu only modeled live status in `LCDCON1`, so every libmirko program hung forever at init. | Synthesize `LCDCON5[18:17]` from the same live LCD line counter already used for `LCDCON1` (in both IO read paths). Strictly closer to real hardware. |
 | `0002-fine-run-slice.patch` | `gp_waitVsync` polls `LCDCON1` LINECNT for specific values (1, 319). The ARM core ran in 32768-cycle slices and the SOC tick only ran between slices, so the polled value was frozen for ~20 scan lines and the loop starved. | Reduce the execution slice to 1024 cycles so live LCD status fields are observable by polling loops in every frontend. |
-| `0003-web-url-autoload.patch` | The browser frontend could only load FXE via file picker / drag-and-drop. | Add `window.GP32_AUTOLOAD` (injected into the served page by `gp32-run`) plus `?bios=`/`?load=`/`?autostart=` URL parameters, so the built FXE auto-loads on any URL of the served instance - including VS Code port-forward links, which drop query parameters. |
+| `0003-web-url-autoload.patch` | The browser frontend could only load FXE via file picker / drag-and-drop. | Add `window.GP32_AUTOLOAD` (injected into the served page by `gp32-run`) plus `?bios=`/`?load=` URL parameters, so the built FXE auto-loads on any URL of the served instance - including VS Code port-forward links, which drop query parameters. |
+| `0004-audio-autoplay-fix.patch` | `start()` awaits `ensureAudio()`, which awaits `AudioContext.resume()`. Under the browser autoplay policy `resume()` never resolves without a user gesture, so an auto-loaded game stayed at "game loaded", frame 0, PC 0 - the machine never started. | `ensureAudio()` fires `resume()` without blocking machine start; `pointerdown`/`keydown` listeners resume audio on the first interaction, so sound begins with the first click/keypress. |
 
 Patches 1 and 2 were validated by executing the official devkitPro
 libmirko hello-world example and this template's demo game headlessly
@@ -84,8 +85,9 @@ needed; delete them if upstream fixed the behavior.
   access against SMC may behave differently than on hardware. Not exercised
   by the template.
 - **Audio**: the headless runner can dump WAV/record MKV; the browser
-  frontend uses an AudioWorklet. Browsers may require a user gesture
-  before audio starts (click the page once if sound is missing).
+  frontend uses an AudioWorklet. Browser autoplay policy: the machine runs
+  immediately, audio starts with your first click/keypress on the page
+  (patch 0004).
 - **Graphics**: 16-bpp and 8-bpp modes used by libmirko render correctly
   (validated). The optional LCD persistence / frame interpolation effects
   are off by default.

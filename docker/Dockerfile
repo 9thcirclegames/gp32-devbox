@@ -71,7 +71,8 @@ RUN useradd --uid 1000 --create-home --shell /bin/bash vscode \
 # Patches (see patches/gp32emu/*.patch and docs/emulator.md):
 #   0001 - synthesize LCDCON5[18:17] VSTATUS so libmirko vsync polls finish
 #   0002 - run the ARM core in small slices so live LCD status is observable
-#   0003 - browser frontend: auto-load BIOS/media from ?bios=/&load= URL params
+#   0003 - browser frontend: auto-load BIOS/media via window.GP32_AUTOLOAD / ?bios=/?load=
+#   0004 - browser frontend: do not block machine start on the audio autoplay policy
 #
 # The headless build must use the host cc, not the ARM cross compiler, so CC/AR
 # are pinned. The WASM link drops --export-memory because Debian 12's lld-14
@@ -121,7 +122,7 @@ RUN { \
         echo "--------------------------------"; \
         echo "devkitpro/devkitarm base tag: ${DEVKITPRO_TAG}"; \
         echo "gp32emu commit: $(cat /opt/gp32/gp32emu-commit.txt)"; \
-        echo "gp32emu patches: 0001-lcdcon5-vstatus 0002-fine-run-slice 0003-web-url-autoload"; \
+        echo "gp32emu patches: 0001-lcdcon5-vstatus 0002-fine-run-slice 0003-web-url-autoload 0004-audio-autoplay-fix"; \
         echo "--------------------------------"; \
         dkp-pacman -Q devkitARM devkitarm-gcc devkitarm-binutils devkitARM-gdb \
                    devkitarm-crtls devkitarm-newlib libmirko gp32-tools \

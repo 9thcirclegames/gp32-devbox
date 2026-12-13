@@ -1,0 +1,27 @@
+--- a/web/gp32-wasm.js
++++ b/web/gp32-wasm.js
+@@ -484,7 +484,10 @@
+       scriptNode.connect(audioCtx.destination);
+     }
+   }
+-  if (resume && audioCtx.state !== 'running') await audioCtx.resume();
++  /* gp32-devbox: resume() does not resolve until a user gesture under the
++     autoplay policy; do not block machine start on it - the interaction
++     listeners near the end of this file resume audio on first input. */
++  if (resume && audioCtx.state !== 'running') audioCtx.resume().catch(() => {});
+   return Math.round(audioCtx.sampleRate || 44100);
+ }
+ function resetAudioQueues() {
+@@ -1638,3 +1641,12 @@
+     log(`gp32-devbox auto-load failed: ${err.message || err}`);
+   }
+ })();
++/*
++ * gp32-devbox: the autoplay policy keeps a fresh AudioContext suspended
++ * until a user gesture. resume audio on the first interaction so machine
++ * start is never blocked (see the ensureAudio change) and sound begins
++ * with the first click/keypress.
++ */
++['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, () => {
++  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
++}, { passive: true }));
