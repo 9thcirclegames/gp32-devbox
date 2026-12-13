@@ -71,6 +71,8 @@ make debug      # debug build with symbols
 make run        # browser emulator, FXE auto-loaded and started
 make headless   # run N frames in the headless emulator
 make test       # validate ELF + FXE + emulator run + framebuffer content
+make smc        # SmartMedia card image: <name>.smc (FXE + assets/, GPMM layout)
+make run-smc    # boot the card image in the browser emulator
 make doctor     # environment check
 make clean      # remove build/
 make rebuild
@@ -79,6 +81,10 @@ make rebuild
 `make run` prints a `http://localhost:<port>/?load=/game.fxe` URL; open it
 in your browser. Controls: arrows = D-pad, X/S = A/B, A/D = L/R,
 Enter = Start, Shift = Select.
+
+Assets (`.bmp`/`.bin` files in `assets/`) are compiled into the FXE:
+`logo.bmp` becomes symbol `logo_bin` plus a generated `logo_bin.h`
+(see `assets/README.md` in the generated project).
 
 ### Real BIOS (optional, permanent)
 
