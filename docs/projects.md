@@ -8,8 +8,8 @@ and never reference the gp32-devbox checkout by path, so they stay small,
 independent, and movable:
 
 ```
-D:\Development\GP32\
-    gp32-devbox\        the toolchain repository (build the image from here)
+~/Development/GP32/          (or D:\Development\GP32\ on Windows)
+    gp32-devbox/         the toolchain repository (build the image from here)
     puzzle-game\        independent game repo
     platform-game\      independent game repo
     gfx-experiments\    independent game repo
@@ -84,8 +84,9 @@ same time:
 
 ## Deploying to a real GP32
 
-Build the release FXE (`make`), then copy
-`build/release/<app>.fxe` from the Windows filesystem to the SmartMedia
-card with your existing Windows GP32 manager application. The devbox
-intentionally does not implement USB transfer; the container has no USB
-access, and the Windows tool you already use is the supported path.
+Build the release FXE (`make`), then copy `build/release/<app>.fxe`
+from your host filesystem to the SmartMedia card with the GP32 card
+manager you already use (typically the Windows SmartMedia tool; use the
+equivalent on macOS). The devbox intentionally does not implement USB
+transfer; the container has no USB access, and your existing tool is the
+supported path.

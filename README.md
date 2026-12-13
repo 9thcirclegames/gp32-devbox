@@ -5,7 +5,7 @@ handheld console, based on Docker and VS Code Dev Containers.
 
 Everything GP32-specific - the devkitARM toolchain, libmirko, the FXE
 packaging tools, and the GP32emu emulator - lives inside one Docker image.
-The Windows host needs only:
+Your host - macOS or Windows 11, both fully supported - needs only:
 
 - Docker Desktop (or a compatible Docker runtime)
 - Visual Studio Code
@@ -81,7 +81,7 @@ in your browser. Controls: arrows = D-pad, X/S = A/B, A/D = L/R,
 Enter = Start, Shift = Select.
 
 Deploy to a real GP32 by copying `build/release/<name>.fxe` to the
-SmartMedia card with your existing Windows tool. The European firmware
+SmartMedia card with your usual card-transfer tool. The European firmware
 1.6.x runs these FXE files; the container never touches the console.
 
 ## Multiple repositories
@@ -122,7 +122,8 @@ time. When the GP32emu commit changes, verify the patches in
 | Emulator shows a black/blank screen | Use `make test` (validates framebuffer content); for BIOS-booted titles check the BIOS mount; see [docs/emulator.md](docs/emulator.md). |
 | Browser page opens but no audio | Browsers gate audio behind a user gesture; click the page once. |
 | `?load=` auto-load does nothing | The page was served from an old image (before patch 0003); rebuild. Check the page log line via the panel. |
-| Windows: bind mount/permission problems | Keep the project under a normal user folder (e.g. `D:\Development\GP32\...`); avoid paths with characters Docker Desktop's file sharing does not handle; ensure the drive is shared in Docker Desktop settings. |
+| Windows: bind mount/permission problems | Keep the project under a normal user folder (e.g. `D:\Development\GP32\...`); ensure the drive is shared in Docker Desktop settings. |
+| macOS: bind mount/permission problems | Keep the project under a normal user folder (e.g. `~/Development/GP32/...`); grant Docker Desktop "File Sharing" access to that folder if prompted by macOS. |
 | VS Code IntelliSense does not resolve headers | Build once (`make`) so `compile_commands.json` exists in `build/release/`; then reload the window. |
 | Line-ending errors in the container (`make`/scripts fail) | Ensure Git checkouts use LF (`.gitattributes` enforces it for this repo). |
 

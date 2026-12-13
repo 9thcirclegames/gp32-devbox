@@ -2,15 +2,16 @@
 
 ## Goal
 
-A portable, reproducible GamePark GP32 development environment for Windows 11
-(and any other Docker-capable host). Everything GP32-specific lives inside
-one Docker image; game repositories stay small and independent.
+A portable, reproducible GamePark GP32 development environment. It works
+the same on macOS and Windows 11 (and any other Docker-capable host):
+everything GP32-specific lives inside one Docker image, and game
+repositories stay small, independent, and host-agnostic.
 
 ```
 +---------------------------------------------------+
-| Windows 11 host                                    |
+| Host: macOS or Windows 11                          |
 |                                                   |
-|  D:\Development\GP32\                             |
+|  ~/Development/GP32/   (or D:\Development\GP32\)   |
 |      gp32-devbox\        (this repo, optional)    |
 |      puzzle-game\        (independent game repo)  |
 |      platform-game\      (independent game repo)  |
@@ -54,7 +55,7 @@ small documented patches are applied (see `patches/gp32emu/` and
 
 - `gp32_headless` - no-GUI core used by `make test` / `make headless`
 - the WebAssembly browser frontend - used by `make run`, served over HTTP,
-  so nothing graphical is needed on Windows
+  so nothing graphical is needed on the host
 
 **GNU Make as the only project build system.** Game Makefiles include
 devkitPro's `gp32_rules`, which provide the canonical chain
@@ -95,5 +96,5 @@ src/*.c --(arm-none-eabi-gcc, gp32_rules)--> build/<config>/*.o
                 |                  + ELF/FXE/framebuffer validation
                 +--> make run:     browser frontend with the FXE preloaded
                 +--> hardware:     copy .fxe to SmartMedia with your
-                                   existing Windows tool
+                                   usual card-transfer tool
 ```

@@ -3,8 +3,8 @@
 A GamePark GP32 homebrew project, generated from the gp32-devbox template.
 It builds with the devkitPro devkitARM toolchain and libmirko inside the
 `gp32-devbox:local` container. Nothing GP32-specific is required on your
-Windows machine beyond Docker Desktop, VS Code, and the Dev Containers
-extension.
+machine (macOS or Windows alike) beyond Docker Desktop, VS Code, and the
+Dev Containers extension.
 
 ## Requirements
 
@@ -50,8 +50,8 @@ the Makefile. `APP_TITLE` and `APP_AUTHOR` are written into the FXE header.
 
 ## Deploying to a real GP32
 
-Copy `build/release/<name>.fxe` to your SmartMedia card with your existing
-Windows tool. The FXE runs on European firmware 1.6.x. Emulator compatibility
+Copy `build/release/<name>.fxe` to your SmartMedia card with the GP32 card
+manager you already use. The FXE runs on European firmware 1.6.x. Emulator compatibility
 does not guarantee hardware compatibility - test on real hardware before
 releasing.
 

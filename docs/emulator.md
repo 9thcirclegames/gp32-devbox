@@ -11,7 +11,7 @@ Two frontends are built:
    and `gp32-run --headless`.
 2. **WebAssembly browser frontend** - used by `make run` / `gp32-run` for
    interactive play, served by a small HTTP server inside the container so
-   that nothing graphical is needed on the Windows host.
+   that nothing graphical is needed on the host.
 
 ## Executing games
 

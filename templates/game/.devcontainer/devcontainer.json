@@ -27,6 +27,9 @@
     // never required for HLE/direct-load emulation of homebrew FXE files and
     // must never be committed to Git.
     //
+    // macOS:
+    // "mounts": ["source=${localEnv:HOME}/.gp32/bios,target=/opt/gp32/bios,type=bind"]
+    // Windows:
     // "mounts": ["source=${localEnv:USERPROFILE}\\.gp32\\bios,target=/opt/gp32/bios,type=bind,consistency=cached"]
     "customizations": {
         "vscode": {
