@@ -65,6 +65,11 @@ releasing.
 
 ## Notes
 
+- Rendering uses the classic GP32 double-buffer pattern (see src/main.c):
+  draw into the hidden framebuffer, then flip with `gp_setFramebuffer(fb, 1)`
+  which waits for the vertical blank. Drawing directly into the displayed
+  buffer in a free-running loop makes the LCD sample half-drawn frames -
+  visible as flicker/tearing on the emulator and on real hardware alike.
 - Use LF line endings for sources and the Makefile (configured).
 - Do not commit BIOS files or build output; both are ignored.
 - If you ever build the same checkout through different container mount
