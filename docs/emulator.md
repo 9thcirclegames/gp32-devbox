@@ -40,13 +40,32 @@ Gamepad API controllers and touch controls also work).
 ## BIOS handling
 
 - **No BIOS is required** for homebrew FXE files: the emulator uses
-  HLE/direct-load mode automatically. This is the mode used by `make run`
-  and `make test`.
-- A real BIOS can be supplied for maximum compatibility (for example the
-  European firmware image `gp32166m.bin`). Mount the folder containing it
-  at `/opt/gp32/bios` (see the commented `mounts` entry in the template's
-  `.devcontainer/devcontainer.json`) and run
-  `gp32-run --bios /opt/gp32/bios/gp32166m.bin game.fxe`.
+  HLE/direct-load mode automatically. This is the mode used by `make test`
+  (always, so results never depend on user files) and by `make run` when no
+  BIOS is installed.
+- **Installing your own BIOS (permanent, automatic).** The BIOS lives in
+  the Docker volume `gp32-bios`, which every gp32 devcontainer mounts at
+  `/opt/gp32/bios`. Install your firmware dump once per machine from the
+  gp32-devbox checkout:
+
+  ```
+  make install-bios FILE=path/to/gp32166m.bin   # European 1.6.6 dump
+  make list-bios                                 # verify
+  ```
+
+  After installing (and rebuilding any running container), `make run` /
+  `gp32-run` pick any `*.bin` in the volume up automatically: the browser
+  frontend boots the real firmware. `--no-bios` forces HLE/direct-load for
+  a quick dev loop; `make test` always stays HLE.
+- **What the real BIOS gives you**: the authentic firmware boot and menu,
+  and real-firmware booting of commercial SmartMedia images (load a
+  `.smc` from the panel or via `--bios ... --smc game.smc`).
+- **What is NOT guaranteed**: a bare homebrew FXE cannot appear in the
+  firmware's game menu (on real hardware it would have to be on the
+  SmartMedia card's filesystem). To run a homebrew FXE with a BIOS
+  present, tick "Use HLE BIOS for game launch" in the panel, or run with
+  `--no-bios`. Full-firmware homebrew boot would require building an SMC
+  image with the FXE inside `GPMM`; that is not implemented.
 - **No proprietary BIOS file is distributed with this environment**, and
   BIOS files must never be committed to Git (`.gitignore` excludes them).
 

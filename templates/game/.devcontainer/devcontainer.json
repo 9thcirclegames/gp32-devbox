@@ -22,15 +22,14 @@
             "onAutoForward": "notify"
         }
     },
-    // Optional: supply your own GP32 BIOS (e.g. gp32166m.bin, European
-    // firmware 1.6.6) by mounting the folder that contains it. The BIOS is
-    // never required for HLE/direct-load emulation of homebrew FXE files and
-    // must never be committed to Git.
-    //
-    // macOS:
-    // "mounts": ["source=${localEnv:HOME}/.gp32/bios,target=/opt/gp32/bios,type=bind"]
-    // Windows:
-    // "mounts": ["source=${localEnv:USERPROFILE}\\.gp32\\bios,target=/opt/gp32/bios,type=bind,consistency=cached"]
+    // Shared BIOS volume: put your GP32 firmware dump in the Docker volume
+    // "gp32-bios" once (from the gp32-devbox checkout run:
+    //   make install-bios FILE=path/to/gp32166m.bin
+    // ) and every gp32 container sees it at /opt/gp32/bios automatically.
+    // The emulator uses it without any flag; an empty volume simply keeps
+    // HLE/direct-load mode. The BIOS never enters Git repositories or the
+    // image, and the volume persists across container rebuilds.
+    "mounts": ["source=gp32-bios,target=/opt/gp32/bios,type=volume"],
     "customizations": {
         "vscode": {
             "extensions": [

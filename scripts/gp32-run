@@ -8,15 +8,22 @@
 #     port automatically when run in a Dev Container terminal. Stop with
 #     Ctrl+C.
 #
-#   Optional: --bios FILE   use a real BIOS file instead of HLE/direct-load
-#                           (the BIOS boots to its menu; press Start there)
+# BIOS handling:
+#   A BIOS found in /opt/gp32/bios (Docker volume gp32-bios; install with
+#   `make install-bios FILE=...` from the gp32-devbox checkout) is used
+#   automatically. With a BIOS the real firmware boots: press Start in the
+#   emulator; for a homebrew FXE tick "Use HLE BIOS for game launch" in the
+#   panel (or run with --no-bios) to start it directly.
+#   --bios FILE   use this specific BIOS file
+#   --no-bios     force HLE/direct-load mode even if a BIOS is installed
 #
 # Headless:
 #   gp32-run --headless [--frames N] [--ppm FILE] game.fxe
 #     Runs the FXE for N frames (default 600) without a frontend, using the
 #     gp32emu headless core, and exits with the emulator's status. A frame
 #     capture can be written with --ppm. For automated validation with
-#     artifact and framebuffer checks, prefer `make test` (gp32-test).
+#     artifact and framebuffer checks, prefer `make test` (gp32-test, which
+#     always uses HLE mode so results do not depend on user BIOS files).
 #
 # Environment:
 #   GP32_EMU_PORT   preferred port for the interactive frontend (default:
@@ -36,6 +43,7 @@ headless=0
 frames=600
 ppm=""
 bios=""
+no_bios=0
 fxe=""
 
 while [ $# -gt 0 ]; do
@@ -44,6 +52,7 @@ while [ $# -gt 0 ]; do
         --frames)   frames="${2:?}"; shift ;;
         --ppm)      ppm="${2:?}"; shift ;;
         --bios)     bios="${2:?}"; shift ;;
+        --no-bios)  no_bios=1 ;;
         -h|--help)  usage 0 ;;
         -*)         echo "gp32-run: unknown option '$1'" >&2; usage 1 ;;
         *)          fxe="$1" ;;
@@ -60,6 +69,16 @@ if [ ! -f "$fxe" ]; then
     exit 1
 fi
 fxe="$(cd "$(dirname "$fxe")" && pwd)/$(basename "$fxe")"
+
+# Auto-detect a user-supplied BIOS in the shared /opt/gp32/bios mount
+# (Docker volume gp32-bios; install with `make install-bios FILE=...` from
+# the gp32-devbox checkout). Use --no-bios to force HLE/direct-load mode.
+bios_auto=0
+if [ "$no_bios" != 1 ] && [ -z "$bios" ]; then
+    for f in /opt/gp32/bios/*.bin; do
+        if [ -f "$f" ]; then bios="$f"; bios_auto=1; break; fi
+    done
+fi
 
 if [ "$headless" = 1 ]; then
     args=(--fxe "$fxe" --frames "$frames")
@@ -137,7 +156,10 @@ echo "GP32 emulator running."
 echo "  Open in a browser:  http://localhost:${port}/${query}"
 echo "  Controls: arrows = D-pad, X/S = A/B, A/D = L/R, Enter = Start, Shift = Select"
 if [ -n "$bios" ]; then
-    echo "  A real BIOS is loaded: press Start in the emulator once the BIOS menu is up."
+    [ "$bios_auto" = 1 ] && echo "  Using BIOS: $bios (auto-detected in /opt/gp32/bios)"
+    echo "  The real firmware boots: press Start in the emulator."
+    echo "  To run the homebrew FXE directly: tick 'Use HLE BIOS for game launch'"
+    echo "  in the panel, or run with --no-bios."
 else
     echo "  HLE/direct-load mode (no BIOS): the game starts automatically."
 fi

@@ -14,6 +14,8 @@
         "context": ".."
     },
     "remoteUser": "vscode",
+    // Shared BIOS volume (see templates/game/.devcontainer/devcontainer.json).
+    "mounts": ["source=gp32-bios,target=/opt/gp32/bios,type=volume"],
     // The emulator web frontend server started by "make run" / gp32-run.
     // VS Code also auto-forwards the dynamically chosen port.
     "forwardPorts": [],

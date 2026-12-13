@@ -80,6 +80,21 @@ make rebuild
 in your browser. Controls: arrows = D-pad, X/S = A/B, A/D = L/R,
 Enter = Start, Shift = Select.
 
+### Real BIOS (optional, permanent)
+
+If you own a firmware dump (e.g. the European 1.6.6 `gp32166m.bin`),
+install it once per machine:
+
+```
+make install-bios FILE=/path/to/gp32166m.bin
+```
+
+It is stored in the Docker volume `gp32-bios`, mounted automatically by
+every gp32 container at `/opt/gp32/bios`: the emulator uses it in `make
+run` without any flag, it survives container rebuilds, and it never
+enters Git repositories or the image. `--no-bios` forces HLE mode;
+`make test` always uses HLE. Details and limits: [docs/emulator.md](docs/emulator.md).
+
 Deploy to a real GP32 by copying `build/release/<name>.fxe` to the
 SmartMedia card with your usual card-transfer tool. The European firmware
 1.6.x runs these FXE files; the container never touches the console.
