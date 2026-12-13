@@ -55,6 +55,11 @@ fi
 
 mkdir -p "$dest_dir"
 cp -a "$template/." "$target/"
+# Bake the project name into the Makefile: APP_ID must not depend on the
+# directory name seen inside the container (which is the mount point, not
+# the host folder name). Remains overridable from the Makefile.
+sed -i.bak "s|^APP_ID[[:space:]]*?=.*|APP_ID     ?= $name|" "$target/Makefile"
+rm -f "$target/Makefile.bak"
 if [ "$git_init" = 1 ]; then
     git -C "$target" init -q
     echo "gp32-new: initialized Git repository (no commit was created)"
