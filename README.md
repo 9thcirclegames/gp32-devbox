@@ -121,7 +121,7 @@ time. When the GP32emu commit changes, verify the patches in
 | `b2fxec` not found | PATH broken; run `make doctor`; rebuild the image. |
 | Emulator shows a black/blank screen | Use `make test` (validates framebuffer content); for BIOS-booted titles check the BIOS mount; see [docs/emulator.md](docs/emulator.md). |
 | Browser page opens but no audio | Browsers gate audio behind a user gesture; click the page once. |
-| `?load=` auto-load does nothing | The page was served from an old image (before patch 0003); rebuild. Check the page log line via the panel. |
+| Browser page opens but the game does not load | The page was opened through an image built before patch 0003 (rebuild the image, then **Rebuild Container**), or an old cached page is shown - hard-reload (Ctrl/Cmd+Shift+R). Current versions auto-load the FXE on any URL of the served instance, including VS Code port-forward links. |
 | Windows: bind mount/permission problems | Keep the project under a normal user folder (e.g. `D:\Development\GP32\...`); ensure the drive is shared in Docker Desktop settings. |
 | macOS: bind mount/permission problems | Keep the project under a normal user folder (e.g. `~/Development/GP32/...`); grant Docker Desktop "File Sharing" access to that folder if prompted by macOS. |
 | VS Code IntelliSense does not resolve headers | Build once (`make`) so `compile_commands.json` exists in `build/release/`; then reload the window. |

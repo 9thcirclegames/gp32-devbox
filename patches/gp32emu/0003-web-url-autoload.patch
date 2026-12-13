@@ -1,6 +1,6 @@
 --- a/web/gp32-wasm.js
 +++ b/web/gp32-wasm.js
-@@ -1605,4 +1605,36 @@
+@@ -1605,4 +1605,40 @@
  bindInput();
  bindFilesAndControls();
  startGamepadPolling();
@@ -8,17 +8,20 @@
 +const gp32DevboxWasmReady = initWasm().catch(err => { setState('WASM load failed'); log(String(err && err.stack || err)); });
 +
 +/*
-+ * gp32-devbox: auto-load BIOS/media from ?bios= and ?load= URL parameters.
-+ * Used by the containerized "gp32-run" wrapper so a built FXE can be opened
-+ * directly in the browser without manual file picking. Media auto-starts in
-+ * HLE/direct-load mode (no BIOS parameter); with a BIOS the normal BIOS boot
-+ * flow applies and the user presses Start.
++ * gp32-devbox: auto-load BIOS/media. Sources, in order:
++ *   1. window.GP32_AUTOLOAD, set by the containerized "gp32-run" wrapper
++ *      (injected into the served index.html) so the game loads on ANY URL,
++ *      including VS Code port-forward links that drop query parameters.
++ *   2. ?bios= / ?load= / ?autostart= URL parameters.
++ * Media auto-starts in HLE/direct-load mode (no BIOS); with a BIOS the
++ * normal BIOS boot flow applies and the user presses Start.
 + */
 +(async () => {
 +  await gp32DevboxWasmReady;
++  const cfg = (typeof window.GP32_AUTOLOAD === 'object' && window.GP32_AUTOLOAD) || {};
 +  const params = new URLSearchParams(location.search);
-+  const biosUrl = params.get('bios');
-+  const mediaUrl = params.get('load');
++  const biosUrl = cfg.bios || params.get('bios');
++  const mediaUrl = cfg.load || params.get('load');
 +  if (!biosUrl && !mediaUrl) return;
 +  const fetchFile = async url => {
 +    const resp = await fetch(url);
@@ -31,7 +34,8 @@
 +    if (biosUrl) await loadBiosFile(await fetchFile(biosUrl));
 +    if (mediaUrl) {
 +      await loadGameFile(await fetchFile(mediaUrl));
-+      if (params.get('autostart') !== '0' && !biosUrl) start();
++      const autostart = cfg.autostart !== undefined ? !!cfg.autostart : params.get('autostart') !== '0';
++      if (autostart && !biosUrl) start();
 +    }
 +    log(`gp32-devbox: auto-loaded ${mediaUrl || biosUrl}`);
 +  } catch (err) {

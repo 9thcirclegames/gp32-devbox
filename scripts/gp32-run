@@ -99,10 +99,29 @@ cp "$fxe" "$serve_dir/game.fxe"
 if [ -n "$bios" ]; then
     [ -f "$bios" ] || { echo "gp32-run: BIOS not found: $bios" >&2; exit 1; }
     cp "$bios" "$serve_dir/bios.bin"
+    autoload='{"bios":"/bios.bin","load":"/game.fxe"}'
     query="?bios=/bios.bin&load=/game.fxe"
 else
+    autoload='{"load":"/game.fxe"}'
     query="?load=/game.fxe"
 fi
+
+# Inject the auto-load config into the served page. The emulator frontend
+# (gp32-devbox patch 0003) reads window.GP32_AUTOLOAD, so the FXE loads on
+# ANY URL of this server - including VS Code port-forward links, which drop
+# query parameters.
+python3 - "$serve_dir/index.html" "$autoload" <<'PY'
+import sys
+path, cfg = sys.argv[1], sys.argv[2]
+with open(path, encoding="utf-8") as f:
+    html = f.read()
+marker = '<script type="module" src="gp32-wasm.js"></script>'
+if marker not in html:
+    sys.exit("gp32-run: could not find the frontend script tag in index.html")
+inject = '<script>window.GP32_AUTOLOAD = %s;</script>\n    ' % cfg
+with open(path, "w", encoding="utf-8") as f:
+    f.write(html.replace(marker, inject + marker, 1))
+PY
 
 cleanup() {
     kill "$server_pid" 2>/dev/null || true
