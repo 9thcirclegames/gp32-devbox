@@ -28,7 +28,8 @@ step() { printf '\n=== %s ===\n' "$1"; }
 die()  { printf '\nSMOKE TEST FAILED: %s\n' "$1" >&2; exit 1; }
 
 step "1/9 gp32-doctor"
-gp32-doctor >/dev/null || die "gp32-doctor reported failures"
+doctor_out="$(gp32-doctor 2>&1)" || die "gp32-doctor reported failures:
+$doctor_out"
 
 step "2/9 generate two independent projects"
 gp32-new smoke-game-one "$WORK" >/dev/null

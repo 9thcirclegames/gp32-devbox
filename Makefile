@@ -23,8 +23,8 @@ image:
 	docker build -t $(IMAGE) -f $(DOCKERFILE) .
 
 smoke:
-	docker run --rm -v "$(CURDIR):/workspace:rw" -w /workspace $(IMAGE) \
-		bash tests/smoke/run.sh
+	docker run --rm -v "$(CURDIR):/workspace:ro" -w /tmp $(IMAGE) \
+		bash /workspace/tests/smoke/run.sh
 
 doctor-shell:
 	docker run --rm -it $(IMAGE) gp32-doctor
