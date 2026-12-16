@@ -123,7 +123,8 @@ collisions). Details: [docs/projects.md](docs/projects.md).
 ## Updating
 
 ```
-# edit docker/Dockerfile: DEVKITPRO_TAG / GP32EMU_COMMIT
+# edit the pinned devkitpro/devkitarm tag in the first FROM and/or GP32EMU_COMMIT
+# in docker/Dockerfile
 make image
 make smoke
 ```
@@ -131,7 +132,12 @@ make smoke
 Record new versions in [docs/toolchain.md](docs/toolchain.md); the image
 writes the actual installed versions to `/opt/gp32/versions.txt` at build
 time. When the GP32emu commit changes, verify the patches in
-`patches/gp32emu/` still apply.
+`patches/gp32emu/` still apply. `DEVKITPRO_TAG` is no longer a supported build
+argument: its reserved `__retired__` value is accepted but does not select an
+alternate base tag; the literal first `FROM` line remains authoritative.
+Passing any other value, including an empty value, with
+`--build-arg DEVKITPRO_TAG=...` makes the build fail. To try another base tag
+locally, edit the literal first `FROM` line instead.
 
 ## Troubleshooting
 
@@ -170,6 +176,7 @@ docs/             architecture, toolchain, emulator, debugging, projects
 - [docs/emulator.md](docs/emulator.md) - emulator usage, BIOS policy, patches, limitations
 - [docs/debugging.md](docs/debugging.md) - what debugging exists and what does not
 - [docs/projects.md](docs/projects.md) - multi-project workflows
+- [docs/github.md](docs/github.md) - GitHub publication and dependency-security handoff
 
 ## License
 

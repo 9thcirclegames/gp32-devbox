@@ -13,10 +13,10 @@
 # (linux/amd64 and linux/arm64), so the same Dockerfile serves Windows 11
 # x64 hosts and Apple Silicon hosts.
 
-# Pin to a dated devkitPro release tag. See "Updating" in the README.
-ARG DEVKITPRO_TAG=20260610
-FROM devkitpro/devkitarm:${DEVKITPRO_TAG}
-ARG DEVKITPRO_TAG
+# Keep the dated tag literal here so dependency update tools can discover it.
+FROM devkitpro/devkitarm:20260610
+# Reject the retired override rather than silently building with the pinned tag.
+ARG DEVKITPRO_TAG=__retired__
 
 # gp32emu source pin (gameblabla fork). See patches/gp32emu/ for the small,
 # documented compatibility patches applied on top of this commit.
@@ -27,7 +27,11 @@ ARG DEBIAN_FRONTEND=noninteractive
 # ---------------------------------------------------------------------------
 # Host-side build and development tools
 # ---------------------------------------------------------------------------
-RUN apt-get update \
+RUN if [ "$DEVKITPRO_TAG" != "__retired__" ]; then \
+        echo >&2 "DEVKITPRO_TAG is retired; edit the pinned FROM tag in docker/Dockerfile instead."; \
+        exit 1; \
+    fi \
+    && apt-get update \
     && apt-get install -y --no-install-recommends \
         bash \
         binutils \
@@ -121,7 +125,7 @@ ENV DEVKITPRO=/opt/devkitpro \
 RUN { \
         echo "gp32-devbox image manifest"; \
         echo "--------------------------------"; \
-        echo "devkitpro/devkitarm base tag: ${DEVKITPRO_TAG}"; \
+        echo "devkitpro/devkitarm base image: tag pinned in docker/Dockerfile"; \
         echo "gp32emu commit: $(cat /opt/gp32/gp32emu-commit.txt)"; \
         echo "gp32emu patches: 0001-lcdcon5-vstatus 0002-fine-run-slice 0003-web-url-autoload 0004-audio-autoplay-fix"; \
         echo "--------------------------------"; \

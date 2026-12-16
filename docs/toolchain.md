@@ -3,9 +3,11 @@
 ## What is installed
 
 The image is based on the official `devkitpro/devkitarm` image (Debian 12),
-which ships the complete devkitPro `gp32-dev` package group. The exact
-versions of any installed image are recorded in `/opt/gp32/versions.txt`
-(inside the container) and are checked by `gp32-doctor`.
+which ships the complete devkitPro `gp32-dev` package group. Installed package
+versions are recorded in `/opt/gp32/versions.txt` (inside the container) and
+are checked by `gp32-doctor`. The base image tag is pinned in the literal first
+`FROM` line of `docker/Dockerfile`; the manifest points to that source rather
+than duplicating the tag.
 
 Versions of the image built from this repository at the time of writing:
 
@@ -130,12 +132,19 @@ via a new pinned image build.
 
 ## Updating
 
-1. `docker/Dockerfile`: bump `DEVKITPRO_TAG` to a newer dated tag of
-   `devkitpro/devkitarm` (check `docker image ls`-style listings on Docker
-   Hub) and/or `GP32EMU_COMMIT` to a newer gp32emu commit.
+1. `docker/Dockerfile`: update the literal tag in the first `FROM`
+   (`devkitpro/devkitarm:20260610`) to a dated `devkitpro/devkitarm` tag,
+   and/or update `GP32EMU_COMMIT` to a newer gp32emu commit.
 2. Re-apply/verify `patches/gp32emu/*.patch` still apply; adjust them if
    upstream fixed the underlying behavior (and then delete the patch).
 3. Rebuild: `make image`.
 4. Re-run: `make smoke`.
 5. Record the new versions in the table above; the image writes the real
-   versions to `/opt/gp32/versions.txt` at build time.
+   package versions to `/opt/gp32/versions.txt` at build time.
+
+`--build-arg DEVKITPRO_TAG=...` is retired: the Dockerfile rejects tag values
+and empty values instead of silently ignoring them. Its internal sentinel
+default leaves the pinned `FROM` unchanged. For a local-only test with another
+base tag, edit the literal first `FROM` line, build the image, then restore the
+pinned tag before committing. Keep this single source of truth;
+`/opt/gp32/versions.txt` intentionally does not repeat the base tag.
